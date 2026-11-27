@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Florida: Heating and Rising Seas</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+  :root{--bg:#04121f;--panel:#082238;--line:#1d4a6b;--text:#eef7fb;--muted:#a8c4d6;
+        --teal:#27c9c4;--yellow:#f4c430;--red:#f0603a;}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at 20% 0,#0b2c48,var(--bg) 60%);color:var(--text);
+       font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+  header,main,footer{max-width:1320px;margin:0 auto;padding:16px}
+  h1{font-size:clamp(1.8rem,4vw,2.8rem);margin:.2em 0}
+  h2{margin:0 0 4px;font-size:1.4rem}
+  h3{margin:20px 0 6px;font-size:1rem}
+  p{margin:6px 0;max-width:70ch}
+  .muted{color:var(--muted);font-size:.9rem}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;display:flex;flex-direction:column}
+  .readout{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;margin:12px 0;min-height:96px}
+  .year{font-size:2.6rem;font-weight:700;line-height:1}
+  .big{font-size:2.6rem;font-weight:700;line-height:1}
+  .badge{display:inline-block;border-radius:99px;padding:2px 12px;font-size:.8rem;font-weight:700;border:2px solid}
+  .measured{border-color:var(--text);color:var(--text)}
+  .projected{border-color:var(--teal);color:var(--teal)}
+  .illustrative{border-color:var(--yellow);color:var(--yellow);border-style:dashed}
+  input[type=range]{width:100%;height:32px;accent-color:var(--teal)}
+  .ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem}
+  .buttons{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  button{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:8px;
+         padding:7px 12px;cursor:pointer;font:inherit;font-size:.9rem}
+  button[aria-pressed=true]{background:var(--c,var(--teal));border-color:var(--c,var(--teal));color:#04121f;font-weight:700}
+  button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+  svg{flex:none;width:100%;height:auto;display:block;margin-top:8px}
+  svg text{fill:var(--muted);font-size:12px}
+  #map{flex:none;height:320px;border-radius:10px;border:1px solid var(--line);background:#04121f;margin-top:8px}
+  #stripes{display:flex;flex:1 0 70px;border-radius:8px;overflow:hidden;position:relative}
+  #stripes i{flex:1}
+  #stripeMark{position:absolute;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 0 1px #000}
+  .notice{border-left:4px solid var(--yellow);padding:6px 12px;margin:10px 0;background:#00000033;min-height:4.4em;font-size:.9rem;max-width:none}
+  .notice.off{visibility:hidden}
+  .oneline{max-width:none}
+  @media(min-width:960px){.oneline{white-space:nowrap}}
+  .timebar{position:sticky;top:0;z-index:1100;max-width:1320px;margin:0 auto;padding:10px 16px;
+           background:#04121ff2;border-bottom:1px solid var(--line)}
+  .timebar label{font-weight:700}
+  #mapLevel{min-height:3.1em}
+  [hidden]{display:none}
+  .leaflet-tooltip.city{background:#04121fd0;color:#fff;border:0;box-shadow:none;font-weight:600}
+  .leaflet-tooltip.city:before{display:none}
+  a{color:var(--teal)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Florida: Heating and Rising Seas</h1>
+  <p class="oneline">Move the slider to travel from the past to the future. One side shows how hot Florida gets. The other shows how high the water rises.</p>
+  <p class="oneline">
+    <span class="badge measured">Measured</span> recorded by instruments &nbsp;
+    <span class="badge projected">Projected</span> published science scenarios &nbsp;
+    <span class="badge illustrative">Illustrative</span> our extension, not a forecast
+  </p>
+</header>
+
+<div class="timebar">
+  <label for="yearSlider">Year: <span id="barYear"></span></label>
+  <input type="range" id="yearSlider">
+  <div class="ends"><span id="barStart"></span><span id="barEnd"></span></div>
+</div>
+
+<main class="grid">
+  <section aria-labelledby="heatTitle">
+    <h2 id="heatTitle">Heating: how warm?</h2>
+    <p class="muted">Florida statewide average temperature for a whole year.</p>
+    <div class="buttons" id="heatScen" role="group" aria-label="Emissions scenario"></div>
+    <div class="readout" aria-live="polite">
+      <div><div class="year" id="heatYear"></div><span class="badge" id="heatBadge"></span></div>
+      <div><div class="big" id="heatValue"></div><div class="muted" id="heatChange"></div></div>
+    </div>
+    <div class="notice off" id="heatNotice">Past 2099 there is no published projection here. This line continues the 2070–2099 rate so you can picture it. It is not a forecast.</div>
+    <svg id="heatChart" viewBox="0 0 600 300" role="img" aria-label="Florida temperature from 1895 to 2222"></svg>
+    <h3>Every year as a color</h3>
+    <p class="muted">Blue is cooler and red is warmer. The white line is your year.</p>
+    <div id="stripes" aria-hidden="true"><span id="stripeMark"></span></div>
+  </section>
+
+  <section aria-labelledby="seaTitle">
+    <h2 id="seaTitle">Drowning: how high?</h2>
+    <p class="muted">Sea level compared with about the year 2005. Average of six Florida tide gauges.</p>
+    <div class="buttons" id="seaScen" role="group" aria-label="Sea level scenario"></div>
+    <div class="readout" aria-live="polite">
+      <div><div class="year" id="seaYear"></div><span class="badge" id="seaBadge"></span></div>
+      <div><div class="big" id="seaValue"></div><div class="muted" id="seaMetric"></div></div>
+    </div>
+    <div class="notice off" id="seaNotice"></div>
+    <p class="muted" id="mapLevel"></p>
+    <div class="buttons" id="places" role="group" aria-label="Zoom the map"></div>
+    <div id="map"></div>
+    <p class="muted">Blue areas are water in NOAA's map at that level. Green areas are low-lying land that could flood. The map shows ground height only. It does not include storm surge, erosion, or new sea walls.</p>
+    <svg id="seaChart" viewBox="0 0 600 300" role="img" aria-label="Florida sea level change over time"></svg>
+  </section>
+</main>
+
+<footer>
+  <h3>How to read this honestly</h3>
+  <ol>
+    <li>Measured values come from NOAA records.</li>
+    <li>Temperature projections run to 2099. They use the CMIP5 model generation (RCP4.5 and RCP8.5), not the newer IPCC AR6 set. We shifted them to match measured 1950–2005 temperatures.</li>
+    <li>Sea level projections run to 2150 and come from NOAA's 2022 report. NOAA publishes them every 10 to 15 years, and we drew a straight line between those years.</li>
+    <li>Everything after those years is illustrative.</li>
+    <li>The map layers are measured from NOAA's current high-tide line, while the numbers are compared with about 2005. Use the map as a picture, not a property-level answer.</li>
+  </ol>
+  <p><a href="florida_inputs.csv" download>Check every number: florida_inputs.csv</a></p>
+  <p class="muted">Sources: NOAA National Centers for Environmental Information; NOAA CO-OPS; Sweet et al. (2022), NOAA Technical Report NOS 01; LOCA downscaled projections via RCC-ACIS; NOAA Office for Coastal Management Sea Level Rise Viewer.</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const D = {"places":[["All Florida",[27.2,-83.3],5.75],["Miami",[25.78,-80.22],10.5],["Florida Keys",[24.75,-81.2],9.0],["Everglades",[25.5,-80.95],9.0],["Tampa Bay",[27.85,-82.55],10.0],["Jacksonville",[30.35,-81.55],10.0]],"endYear":2222,"baseUrl":"https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}","heat":{"observed":[[1895,68.7,"measured"],[1896,69.9,"measured"],[1897,70.4,"measured"],[1898,70.1,"measured"],[1899,70.4,"measured"],[1900,69.9,"measured"],[1901,68.0,"measured"],[1902,69.9,"measured"],[1903,69.0,"measured"],[1904,69.3,"measured"],[1905,70.1,"measured"],[1906,69.6,"measured"],[1907,70.5,"measured"],[1908,70.3,"measured"],[1909,70.2,"measured"],[1910,68.2,"measured"],[1911,71.3,"measured"],[1912,70.0,"measured"],[1913,70.0,"measured"],[1914,69.1,"measured"],[1915,69.1,"measured"],[1916,69.6,"measured"],[1917,68.8,"measured"],[1918,69.8,"measured"],[1919,70.4,"measured"],[1920,68.9,"measured"],[1921,71.0,"measured"],[1922,71.1,"measured"],[1923,70.1,"measured"],[1924,69.4,"measured"],[1925,70.4,"measured"],[1926,69.3,"measured"],[1927,71.1,"measured"],[1928,69.2,"measured"],[1929,70.7,"measured"],[1930,69.2,"measured"],[1931,69.9,"measured"],[1932,71.0,"measured"],[1933,70.9,"measured"],[1934,69.8,"measured"],[1935,69.8,"measured"],[1936,70.1,"measured"],[1937,69.8,"measured"],[1938,70.2,"measured"],[1939,70.6,"measured"],[1940,68.2,"measured"],[1941,69.9,"measured"],[1942,69.4,"measured"],[1943,69.5,"measured"],[1944,70.2,"measured"],[1945,70.7,"measured"],[1946,71.2,"measured"],[1947,70.3,"measured"],[1948,71.6,"measured"],[1949,71.6,"measured"],[1950,70.3,"measured"],[1951,70.4,"measured"],[1952,70.3,"measured"],[1953,70.8,"measured"],[1954,70.1,"measured"],[1955,70.2,"measured"],[1956,69.9,"measured"],[1957,71.0,"measured"],[1958,69.0,"measured"],[1959,70.6,"measured"],[1960,69.3,"measured"],[1961,70.0,"measured"],[1962,69.8,"measured"],[1963,69.2,"measured"],[1964,70.1,"measured"],[1965,70.2,"measured"],[1966,69.0,"measured"],[1967,70.2,"measured"],[1968,68.6,"measured"],[1969,69.0,"measured"],[1970,69.4,"measured"],[1971,70.4,"measured"],[1972,71.0,"measured"],[1973,70.3,"measured"],[1974,70.9,"measured"],[1975,71.2,"measured"],[1976,69.0,"measured"],[1977,69.4,"measured"],[1978,69.7,"measured"],[1979,69.9,"measured"],[1980,69.9,"measured"],[1981,69.3,"measured"],[1982,71.5,"measured"],[1983,69.3,"measured"],[1984,70.0,"measured"],[1985,70.8,"measured"],[1986,71.5,"measured"],[1987,70.2,"measured"],[1988,69.7,"measured"],[1989,71.0,"measured"],[1990,72.5,"measured"],[1991,71.8,"measured"],[1992,70.3,"measured"],[1993,70.3,"measured"],[1994,71.6,"measured"],[1995,70.8,"measured"],[1996,69.9,"measured"],[1997,71.1,"measured"],[1998,72.5,"measured"],[1999,71.2,"measured"],[2000,70.6,"measured"],[2001,70.9,"measured"],[2002,71.3,"measured"],[2003,70.9,"measured"],[2004,70.8,"measured"],[2005,70.8,"measured"],[2006,71.4,"measured"],[2007,71.8,"measured"],[2008,70.8,"measured"],[2009,71.2,"measured"],[2010,69.2,"measured"],[2011,71.7,"measured"],[2012,71.9,"measured"],[2013,71.7,"measured"],[2014,70.6,"measured"],[2015,73.4,"measured"],[2016,72.5,"measured"],[2017,72.8,"measured"],[2018,72.3,"measured"],[2019,73.2,"measured"],[2020,73.2,"measured"],[2021,72.2,"measured"],[2022,72.5,"measured"],[2023,73.3,"measured"],[2024,72.9,"measured"],[2025,72.4,"measured"]],"lower":[[2006,71.29,"projected"],[2007,71.59,"projected"],[2008,71.31,"projected"],[2009,71.5,"projected"],[2010,71.45,"projected"],[2011,71.54,"projected"],[2012,71.64,"projected"],[2013,72.01,"projected"],[2014,72.07,"projected"],[2015,71.79,"projected"],[2016,71.91,"projected"],[2017,72.05,"projected"],[2018,72.1,"projected"],[2019,72.28,"projected"],[2020,72.27,"projected"],[2021,72.38,"projected"],[2022,72.48,"projected"],[2023,72.1,"projected"],[2024,72.42,"projected"],[2025,72.61,"projected"],[2026,72.78,"projected"],[2027,72.72,"projected"],[2028,72.74,"projected"],[2029,72.72,"projected"],[2030,72.64,"projected"],[2031,72.72,"projected"],[2032,72.81,"projected"],[2033,72.61,"projected"],[2034,72.77,"projected"],[2035,73.0,"projected"],[2036,73.2,"projected"],[2037,72.87,"projected"],[2038,72.92,"projected"],[2039,73.26,"projected"],[2040,73.72,"projected"],[2041,73.33,"projected"],[2042,73.22,"projected"],[2043,73.23,"projected"],[2044,73.18,"projected"],[2045,73.79,"projected"],[2046,73.29,"projected"],[2047,73.4,"projected"],[2048,73.66,"projected"],[2049,73.42,"projected"],[2050,73.7,"projected"],[2051,73.61,"projected"],[2052,73.77,"projected"],[2053,73.58,"projected"],[2054,74.05,"projected"],[2055,73.76,"projected"],[2056,74.12,"projected"],[2057,74.26,"projected"],[2058,73.83,"projected"],[2059,74.1,"projected"],[2060,74.12,"projected"],[2061,74.29,"projected"],[2062,74.17,"projected"],[2063,74.29,"projected"],[2064,74.24,"projected"],[2065,74.24,"projected"],[2066,74.2,"projected"],[2067,74.03,"projected"],[2068,74.24,"projected"],[2069,74.61,"projected"],[2070,74.25,"projected"],[2071,74.33,"projected"],[2072,74.06,"projected"],[2073,74.28,"projected"],[2074,74.17,"projected"],[2075,74.4,"projected"],[2076,74.4,"projected"],[2077,74.69,"projected"],[2078,74.68,"projected"],[2079,74.36,"projected"],[2080,74.7,"projected"],[2081,74.45,"projected"],[2082,74.84,"projected"],[2083,75.01,"projected"],[2084,74.87,"projected"],[2085,74.68,"projected"],[2086,74.42,"projected"],[2087,74.51,"projected"],[2088,74.74,"projected"],[2089,74.68,"projected"],[2090,74.66,"projected"],[2091,74.46,"projected"],[2092,74.43,"projected"],[2093,74.69,"projected"],[2094,74.75,"projected"],[2095,74.49,"projected"],[2096,74.75,"projected"],[2097,74.95,"projected"],[2098,74.98,"projected"],[2099,75.09,"projected"],[2100,75.11,"illustrative"],[2101,75.13,"illustrative"],[2102,75.14,"illustrative"],[2103,75.16,"illustrative"],[2104,75.18,"illustrative"],[2105,75.2,"illustrative"],[2106,75.22,"illustrative"],[2107,75.24,"illustrative"],[2108,75.26,"illustrative"],[2109,75.28,"illustrative"],[2110,75.3,"illustrative"],[2111,75.32,"illustrative"],[2112,75.34,"illustrative"],[2113,75.36,"illustrative"],[2114,75.38,"illustrative"],[2115,75.4,"illustrative"],[2116,75.42,"illustrative"],[2117,75.44,"illustrative"],[2118,75.46,"illustrative"],[2119,75.48,"illustrative"],[2120,75.5,"illustrative"],[2121,75.52,"illustrative"],[2122,75.54,"illustrative"],[2123,75.55,"illustrative"],[2124,75.57,"illustrative"],[2125,75.59,"illustrative"],[2126,75.61,"illustrative"],[2127,75.63,"illustrative"],[2128,75.65,"illustrative"],[2129,75.67,"illustrative"],[2130,75.69,"illustrative"],[2131,75.71,"illustrative"],[2132,75.73,"illustrative"],[2133,75.75,"illustrative"],[2134,75.77,"illustrative"],[2135,75.79,"illustrative"],[2136,75.81,"illustrative"],[2137,75.83,"illustrative"],[2138,75.85,"illustrative"],[2139,75.87,"illustrative"],[2140,75.89,"illustrative"],[2141,75.91,"illustrative"],[2142,75.93,"illustrative"],[2143,75.95,"illustrative"],[2144,75.96,"illustrative"],[2145,75.98,"illustrative"],[2146,76.0,"illustrative"],[2147,76.02,"illustrative"],[2148,76.04,"illustrative"],[2149,76.06,"illustrative"],[2150,76.08,"illustrative"],[2151,76.1,"illustrative"],[2152,76.12,"illustrative"],[2153,76.14,"illustrative"],[2154,76.16,"illustrative"],[2155,76.18,"illustrative"],[2156,76.2,"illustrative"],[2157,76.22,"illustrative"],[2158,76.24,"illustrative"],[2159,76.26,"illustrative"],[2160,76.28,"illustrative"],[2161,76.3,"illustrative"],[2162,76.32,"illustrative"],[2163,76.34,"illustrative"],[2164,76.36,"illustrative"],[2165,76.37,"illustrative"],[2166,76.39,"illustrative"],[2167,76.41,"illustrative"],[2168,76.43,"illustrative"],[2169,76.45,"illustrative"],[2170,76.47,"illustrative"],[2171,76.49,"illustrative"],[2172,76.51,"illustrative"],[2173,76.53,"illustrative"],[2174,76.55,"illustrative"],[2175,76.57,"illustrative"],[2176,76.59,"illustrative"],[2177,76.61,"illustrative"],[2178,76.63,"illustrative"],[2179,76.65,"illustrative"],[2180,76.67,"illustrative"],[2181,76.69,"illustrative"],[2182,76.71,"illustrative"],[2183,76.73,"illustrative"],[2184,76.75,"illustrative"],[2185,76.77,"illustrative"],[2186,76.78,"illustrative"],[2187,76.8,"illustrative"],[2188,76.82,"illustrative"],[2189,76.84,"illustrative"],[2190,76.86,"illustrative"],[2191,76.88,"illustrative"],[2192,76.9,"illustrative"],[2193,76.92,"illustrative"],[2194,76.94,"illustrative"],[2195,76.96,"illustrative"],[2196,76.98,"illustrative"],[2197,77.0,"illustrative"],[2198,77.02,"illustrative"],[2199,77.04,"illustrative"],[2200,77.06,"illustrative"],[2201,77.08,"illustrative"],[2202,77.1,"illustrative"],[2203,77.12,"illustrative"],[2204,77.14,"illustrative"],[2205,77.16,"illustrative"],[2206,77.17,"illustrative"],[2207,77.19,"illustrative"],[2208,77.21,"illustrative"],[2209,77.23,"illustrative"],[2210,77.25,"illustrative"],[2211,77.27,"illustrative"],[2212,77.29,"illustrative"],[2213,77.31,"illustrative"],[2214,77.33,"illustrative"],[2215,77.35,"illustrative"],[2216,77.37,"illustrative"],[2217,77.39,"illustrative"],[2218,77.41,"illustrative"],[2219,77.43,"illustrative"],[2220,77.45,"illustrative"],[2221,77.47,"illustrative"],[2222,77.49,"illustrative"]],"higher":[[2006,71.31,"projected"],[2007,71.44,"projected"],[2008,71.75,"projected"],[2009,71.39,"projected"],[2010,71.61,"projected"],[2011,71.56,"projected"],[2012,71.85,"projected"],[2013,71.67,"projected"],[2014,71.78,"projected"],[2015,71.81,"projected"],[2016,71.55,"projected"],[2017,71.77,"projected"],[2018,72.16,"projected"],[2019,72.46,"projected"],[2020,72.03,"projected"],[2021,72.26,"projected"],[2022,72.39,"projected"],[2023,72.55,"projected"],[2024,72.53,"projected"],[2025,72.9,"projected"],[2026,72.63,"projected"],[2027,72.65,"projected"],[2028,72.29,"projected"],[2029,72.8,"projected"],[2030,72.56,"projected"],[2031,72.98,"projected"],[2032,72.96,"projected"],[2033,73.27,"projected"],[2034,72.9,"projected"],[2035,73.02,"projected"],[2036,73.2,"projected"],[2037,73.24,"projected"],[2038,73.4,"projected"],[2039,73.51,"projected"],[2040,73.89,"projected"],[2041,73.53,"projected"],[2042,74.15,"projected"],[2043,73.94,"projected"],[2044,74.0,"projected"],[2045,74.36,"projected"],[2046,74.09,"projected"],[2047,74.24,"projected"],[2048,74.28,"projected"],[2049,74.42,"projected"],[2050,74.44,"projected"],[2051,74.47,"projected"],[2052,74.56,"projected"],[2053,74.65,"projected"],[2054,75.01,"projected"],[2055,74.88,"projected"],[2056,75.14,"projected"],[2057,75.21,"projected"],[2058,75.17,"projected"],[2059,75.45,"projected"],[2060,75.3,"projected"],[2061,75.43,"projected"],[2062,75.55,"projected"],[2063,75.64,"projected"],[2064,75.61,"projected"],[2065,75.77,"projected"],[2066,75.99,"projected"],[2067,75.92,"projected"],[2068,75.96,"projected"],[2069,75.99,"projected"],[2070,76.37,"projected"],[2071,76.39,"projected"],[2072,76.23,"projected"],[2073,76.52,"projected"],[2074,76.54,"projected"],[2075,76.54,"projected"],[2076,76.89,"projected"],[2077,76.81,"projected"],[2078,76.96,"projected"],[2079,77.36,"projected"],[2080,77.19,"projected"],[2081,77.38,"projected"],[2082,77.17,"projected"],[2083,77.02,"projected"],[2084,77.17,"projected"],[2085,77.51,"projected"],[2086,77.67,"projected"],[2087,77.72,"projected"],[2088,77.84,"projected"],[2089,77.91,"projected"],[2090,78.31,"projected"],[2091,78.39,"projected"],[2092,78.21,"projected"],[2093,78.26,"projected"],[2094,78.44,"projected"],[2095,78.31,"projected"],[2096,78.5,"projected"],[2097,78.48,"projected"],[2098,78.63,"projected"],[2099,78.95,"projected"],[2100,79.04,"illustrative"],[2101,79.13,"illustrative"],[2102,79.22,"illustrative"],[2103,79.31,"illustrative"],[2104,79.39,"illustrative"],[2105,79.48,"illustrative"],[2106,79.57,"illustrative"],[2107,79.66,"illustrative"],[2108,79.75,"illustrative"],[2109,79.84,"illustrative"],[2110,79.93,"illustrative"],[2111,80.01,"illustrative"],[2112,80.1,"illustrative"],[2113,80.19,"illustrative"],[2114,80.28,"illustrative"],[2115,80.37,"illustrative"],[2116,80.46,"illustrative"],[2117,80.55,"illustrative"],[2118,80.64,"illustrative"],[2119,80.72,"illustrative"],[2120,80.81,"illustrative"],[2121,80.9,"illustrative"],[2122,80.99,"illustrative"],[2123,81.08,"illustrative"],[2124,81.17,"illustrative"],[2125,81.26,"illustrative"],[2126,81.34,"illustrative"],[2127,81.43,"illustrative"],[2128,81.52,"illustrative"],[2129,81.61,"illustrative"],[2130,81.7,"illustrative"],[2131,81.79,"illustrative"],[2132,81.88,"illustrative"],[2133,81.97,"illustrative"],[2134,82.05,"illustrative"],[2135,82.14,"illustrative"],[2136,82.23,"illustrative"],[2137,82.32,"illustrative"],[2138,82.41,"illustrative"],[2139,82.5,"illustrative"],[2140,82.59,"illustrative"],[2141,82.67,"illustrative"],[2142,82.76,"illustrative"],[2143,82.85,"illustrative"],[2144,82.94,"illustrative"],[2145,83.03,"illustrative"],[2146,83.12,"illustrative"],[2147,83.21,"illustrative"],[2148,83.3,"illustrative"],[2149,83.38,"illustrative"],[2150,83.47,"illustrative"],[2151,83.56,"illustrative"],[2152,83.65,"illustrative"],[2153,83.74,"illustrative"],[2154,83.83,"illustrative"],[2155,83.92,"illustrative"],[2156,84.0,"illustrative"],[2157,84.09,"illustrative"],[2158,84.18,"illustrative"],[2159,84.27,"illustrative"],[2160,84.36,"illustrative"],[2161,84.45,"illustrative"],[2162,84.54,"illustrative"],[2163,84.63,"illustrative"],[2164,84.71,"illustrative"],[2165,84.8,"illustrative"],[2166,84.89,"illustrative"],[2167,84.98,"illustrative"],[2168,85.07,"illustrative"],[2169,85.16,"illustrative"],[2170,85.25,"illustrative"],[2171,85.33,"illustrative"],[2172,85.42,"illustrative"],[2173,85.51,"illustrative"],[2174,85.6,"illustrative"],[2175,85.69,"illustrative"],[2176,85.78,"illustrative"],[2177,85.87,"illustrative"],[2178,85.96,"illustrative"],[2179,86.04,"illustrative"],[2180,86.13,"illustrative"],[2181,86.22,"illustrative"],[2182,86.31,"illustrative"],[2183,86.4,"illustrative"],[2184,86.49,"illustrative"],[2185,86.58,"illustrative"],[2186,86.66,"illustrative"],[2187,86.75,"illustrative"],[2188,86.84,"illustrative"],[2189,86.93,"illustrative"],[2190,87.02,"illustrative"],[2191,87.11,"illustrative"],[2192,87.2,"illustrative"],[2193,87.29,"illustrative"],[2194,87.37,"illustrative"],[2195,87.46,"illustrative"],[2196,87.55,"illustrative"],[2197,87.64,"illustrative"],[2198,87.73,"illustrative"],[2199,87.82,"illustrative"],[2200,87.91,"illustrative"],[2201,87.99,"illustrative"],[2202,88.08,"illustrative"],[2203,88.17,"illustrative"],[2204,88.26,"illustrative"],[2205,88.35,"illustrative"],[2206,88.44,"illustrative"],[2207,88.53,"illustrative"],[2208,88.62,"illustrative"],[2209,88.7,"illustrative"],[2210,88.79,"illustrative"],[2211,88.88,"illustrative"],[2212,88.97,"illustrative"],[2213,89.06,"illustrative"],[2214,89.15,"illustrative"],[2215,89.24,"illustrative"],[2216,89.32,"illustrative"],[2217,89.41,"illustrative"],[2218,89.5,"illustrative"],[2219,89.59,"illustrative"],[2220,89.68,"illustrative"],[2221,89.77,"illustrative"],[2222,89.86,"illustrative"]]},"sea":{"observed":[[1913,-0.652,"measured"],[1914,-0.635,"measured"],[1915,-0.638,"measured"],[1916,-0.702,"measured"],[1917,-0.706,"measured"],[1918,-0.699,"measured"],[1919,-0.544,"measured"],[1920,-0.707,"measured"],[1921,-0.54,"measured"],[1922,-0.647,"measured"],[1923,-0.702,"measured"],[1924,-0.726,"measured"],[1925,-0.676,"measured"],[1926,-0.683,"measured"],[1927,-0.606,"measured"],[1928,-0.661,"measured"],[1929,-0.5,"measured"],[1930,-0.641,"measured"],[1931,-0.747,"measured"],[1932,-0.56,"measured"],[1933,-0.445,"measured"],[1934,-0.652,"measured"],[1935,-0.561,"measured"],[1936,-0.478,"measured"],[1937,-0.394,"measured"],[1938,-0.488,"measured"],[1939,-0.508,"measured"],[1940,-0.575,"measured"],[1941,-0.534,"measured"],[1942,-0.454,"measured"],[1943,-0.428,"measured"],[1944,-0.331,"measured"],[1945,-0.423,"measured"],[1946,-0.3,"measured"],[1947,-0.296,"measured"],[1948,-0.148,"measured"],[1949,-0.318,"measured"],[1950,-0.386,"measured"],[1951,-0.434,"measured"],[1952,-0.426,"measured"],[1953,-0.383,"measured"],[1954,-0.423,"measured"],[1955,-0.384,"measured"],[1956,-0.462,"measured"],[1957,-0.268,"measured"],[1958,-0.371,"measured"],[1959,-0.315,"measured"],[1960,-0.28,"measured"],[1961,-0.326,"measured"],[1962,-0.323,"measured"],[1963,-0.432,"measured"],[1964,-0.483,"measured"],[1965,-0.366,"measured"],[1966,-0.314,"measured"],[1967,-0.273,"measured"],[1968,-0.411,"measured"],[1969,-0.321,"measured"],[1970,-0.31,"measured"],[1971,-0.297,"measured"],[1972,-0.139,"measured"],[1973,-0.073,"measured"],[1974,-0.18,"measured"],[1975,-0.059,"measured"],[1976,-0.331,"measured"],[1977,-0.295,"measured"],[1978,-0.262,"measured"],[1979,-0.225,"measured"],[1980,-0.232,"measured"],[1981,-0.306,"measured"],[1982,-0.258,"measured"],[1983,-0.116,"measured"],[1984,-0.155,"measured"],[1985,-0.132,"measured"],[1986,-0.092,"measured"],[1987,-0.137,"measured"],[1988,-0.221,"measured"],[1989,-0.229,"measured"],[1990,-0.149,"measured"],[1991,-0.024,"measured"],[1992,-0.068,"measured"],[1993,-0.109,"measured"],[1994,-0.095,"measured"],[1995,0.003,"measured"],[1996,-0.183,"measured"],[1997,-0.085,"measured"],[1998,-0.083,"measured"],[1999,0.048,"measured"],[2000,-0.042,"measured"],[2001,-0.135,"measured"],[2002,-0.047,"measured"],[2003,-0.029,"measured"],[2004,-0.08,"measured"],[2005,0.057,"measured"],[2006,-0.075,"measured"],[2007,0.025,"measured"],[2008,0.015,"measured"],[2009,0.07,"measured"],[2010,0.008,"measured"],[2011,-0.028,"measured"],[2012,0.175,"measured"],[2013,0.155,"measured"],[2014,0.216,"measured"],[2015,0.27,"measured"],[2016,0.295,"measured"],[2017,0.247,"measured"],[2018,0.185,"measured"],[2019,0.434,"measured"],[2020,0.396,"measured"],[2021,0.342,"measured"],[2022,0.465,"measured"],[2023,0.482,"measured"],[2024,0.434,"measured"],[2025,0.284,"measured"]],"low":[[2005,0.0,"projected"],[2006,0.017,"interpolated"],[2007,0.035,"interpolated"],[2008,0.052,"interpolated"],[2009,0.07,"interpolated"],[2010,0.087,"interpolated"],[2011,0.105,"interpolated"],[2012,0.122,"interpolated"],[2013,0.14,"interpolated"],[2014,0.157,"interpolated"],[2015,0.175,"interpolated"],[2016,0.192,"interpolated"],[2017,0.21,"interpolated"],[2018,0.227,"interpolated"],[2019,0.245,"interpolated"],[2020,0.262,"projected"],[2021,0.279,"interpolated"],[2022,0.296,"interpolated"],[2023,0.313,"interpolated"],[2024,0.33,"interpolated"],[2025,0.347,"interpolated"],[2026,0.364,"interpolated"],[2027,0.381,"interpolated"],[2028,0.398,"interpolated"],[2029,0.415,"interpolated"],[2030,0.432,"projected"],[2031,0.45,"interpolated"],[2032,0.468,"interpolated"],[2033,0.486,"interpolated"],[2034,0.504,"interpolated"],[2035,0.522,"interpolated"],[2036,0.54,"interpolated"],[2037,0.558,"interpolated"],[2038,0.576,"interpolated"],[2039,0.594,"interpolated"],[2040,0.612,"projected"],[2041,0.631,"interpolated"],[2042,0.65,"interpolated"],[2043,0.668,"interpolated"],[2044,0.687,"interpolated"],[2045,0.705,"interpolated"],[2046,0.724,"interpolated"],[2047,0.743,"interpolated"],[2048,0.761,"interpolated"],[2049,0.78,"interpolated"],[2050,0.798,"projected"],[2051,0.813,"interpolated"],[2052,0.827,"interpolated"],[2053,0.841,"interpolated"],[2054,0.855,"interpolated"],[2055,0.869,"interpolated"],[2056,0.884,"interpolated"],[2057,0.898,"interpolated"],[2058,0.912,"interpolated"],[2059,0.926,"interpolated"],[2060,0.941,"projected"],[2061,0.954,"interpolated"],[2062,0.967,"interpolated"],[2063,0.98,"interpolated"],[2064,0.993,"interpolated"],[2065,1.006,"interpolated"],[2066,1.019,"interpolated"],[2067,1.032,"interpolated"],[2068,1.045,"interpolated"],[2069,1.059,"interpolated"],[2070,1.072,"projected"],[2071,1.084,"interpolated"],[2072,1.096,"interpolated"],[2073,1.108,"interpolated"],[2074,1.12,"interpolated"],[2075,1.132,"interpolated"],[2076,1.144,"interpolated"],[2077,1.156,"interpolated"],[2078,1.168,"interpolated"],[2079,1.18,"interpolated"],[2080,1.192,"projected"],[2081,1.201,"interpolated"],[2082,1.211,"interpolated"],[2083,1.22,"interpolated"],[2084,1.229,"interpolated"],[2085,1.239,"interpolated"],[2086,1.248,"interpolated"],[2087,1.257,"interpolated"],[2088,1.266,"interpolated"],[2089,1.276,"interpolated"],[2090,1.285,"projected"],[2091,1.299,"interpolated"],[2092,1.312,"interpolated"],[2093,1.326,"interpolated"],[2094,1.34,"interpolated"],[2095,1.353,"interpolated"],[2096,1.367,"interpolated"],[2097,1.381,"interpolated"],[2098,1.394,"interpolated"],[2099,1.408,"interpolated"],[2100,1.422,"projected"],[2101,1.435,"interpolated"],[2102,1.449,"interpolated"],[2103,1.463,"interpolated"],[2104,1.476,"interpolated"],[2105,1.49,"interpolated"],[2106,1.504,"interpolated"],[2107,1.517,"interpolated"],[2108,1.531,"interpolated"],[2109,1.545,"interpolated"],[2110,1.558,"projected"],[2111,1.571,"interpolated"],[2112,1.584,"interpolated"],[2113,1.596,"interpolated"],[2114,1.609,"interpolated"],[2115,1.621,"interpolated"],[2116,1.634,"interpolated"],[2117,1.646,"interpolated"],[2118,1.659,"interpolated"],[2119,1.672,"interpolated"],[2120,1.684,"projected"],[2121,1.696,"interpolated"],[2122,1.707,"interpolated"],[2123,1.719,"interpolated"],[2124,1.73,"interpolated"],[2125,1.742,"interpolated"],[2126,1.753,"interpolated"],[2127,1.765,"interpolated"],[2128,1.776,"interpolated"],[2129,1.788,"interpolated"],[2130,1.799,"projected"],[2131,1.81,"interpolated"],[2132,1.822,"interpolated"],[2133,1.833,"interpolated"],[2134,1.845,"interpolated"],[2135,1.856,"interpolated"],[2136,1.868,"interpolated"],[2137,1.879,"interpolated"],[2138,1.891,"interpolated"],[2139,1.902,"interpolated"],[2140,1.914,"projected"],[2141,1.925,"interpolated"],[2142,1.937,"interpolated"],[2143,1.948,"interpolated"],[2144,1.96,"interpolated"],[2145,1.971,"interpolated"],[2146,1.983,"interpolated"],[2147,1.994,"interpolated"],[2148,2.006,"interpolated"],[2149,2.017,"interpolated"],[2150,2.029,"projected"],[2151,2.04,"illustrative"],[2152,2.052,"illustrative"],[2153,2.063,"illustrative"],[2154,2.075,"illustrative"],[2155,2.086,"illustrative"],[2156,2.098,"illustrative"],[2157,2.109,"illustrative"],[2158,2.121,"illustrative"],[2159,2.132,"illustrative"],[2160,2.143,"illustrative"],[2161,2.155,"illustrative"],[2162,2.166,"illustrative"],[2163,2.178,"illustrative"],[2164,2.189,"illustrative"],[2165,2.201,"illustrative"],[2166,2.212,"illustrative"],[2167,2.224,"illustrative"],[2168,2.235,"illustrative"],[2169,2.247,"illustrative"],[2170,2.258,"illustrative"],[2171,2.27,"illustrative"],[2172,2.281,"illustrative"],[2173,2.293,"illustrative"],[2174,2.304,"illustrative"],[2175,2.316,"illustrative"],[2176,2.327,"illustrative"],[2177,2.339,"illustrative"],[2178,2.35,"illustrative"],[2179,2.362,"illustrative"],[2180,2.373,"illustrative"],[2181,2.385,"illustrative"],[2182,2.396,"illustrative"],[2183,2.408,"illustrative"],[2184,2.419,"illustrative"],[2185,2.431,"illustrative"],[2186,2.442,"illustrative"],[2187,2.454,"illustrative"],[2188,2.465,"illustrative"],[2189,2.476,"illustrative"],[2190,2.488,"illustrative"],[2191,2.499,"illustrative"],[2192,2.511,"illustrative"],[2193,2.522,"illustrative"],[2194,2.534,"illustrative"],[2195,2.545,"illustrative"],[2196,2.557,"illustrative"],[2197,2.568,"illustrative"],[2198,2.58,"illustrative"],[2199,2.591,"illustrative"],[2200,2.603,"illustrative"],[2201,2.614,"illustrative"],[2202,2.626,"illustrative"],[2203,2.637,"illustrative"],[2204,2.649,"illustrative"],[2205,2.66,"illustrative"],[2206,2.672,"illustrative"],[2207,2.683,"illustrative"],[2208,2.695,"illustrative"],[2209,2.706,"illustrative"],[2210,2.718,"illustrative"],[2211,2.729,"illustrative"],[2212,2.741,"illustrative"],[2213,2.752,"illustrative"],[2214,2.764,"illustrative"],[2215,2.775,"illustrative"],[2216,2.787,"illustrative"],[2217,2.798,"illustrative"],[2218,2.809,"illustrative"],[2219,2.821,"illustrative"],[2220,2.832,"illustrative"],[2221,2.844,"illustrative"],[2222,2.855,"illustrative"]],"intermediate":[[2005,0.0,"projected"],[2006,0.02,"interpolated"],[2007,0.039,"interpolated"],[2008,0.059,"interpolated"],[2009,0.079,"interpolated"],[2010,0.098,"interpolated"],[2011,0.118,"interpolated"],[2012,0.138,"interpolated"],[2013,0.157,"interpolated"],[2014,0.177,"interpolated"],[2015,0.197,"interpolated"],[2016,0.217,"interpolated"],[2017,0.236,"interpolated"],[2018,0.256,"interpolated"],[2019,0.276,"interpolated"],[2020,0.295,"projected"],[2021,0.317,"interpolated"],[2022,0.338,"interpolated"],[2023,0.359,"interpolated"],[2024,0.381,"interpolated"],[2025,0.402,"interpolated"],[2026,0.423,"interpolated"],[2027,0.445,"interpolated"],[2028,0.466,"interpolated"],[2029,0.487,"interpolated"],[2030,0.509,"projected"],[2031,0.535,"interpolated"],[2032,0.561,"interpolated"],[2033,0.587,"interpolated"],[2034,0.614,"interpolated"],[2035,0.64,"interpolated"],[2036,0.666,"interpolated"],[2037,0.692,"interpolated"],[2038,0.719,"interpolated"],[2039,0.745,"interpolated"],[2040,0.771,"projected"],[2041,0.801,"interpolated"],[2042,0.83,"interpolated"],[2043,0.86,"interpolated"],[2044,0.889,"interpolated"],[2045,0.919,"interpolated"],[2046,0.948,"interpolated"],[2047,0.978,"interpolated"],[2048,1.007,"interpolated"],[2049,1.037,"interpolated"],[2050,1.066,"projected"],[2051,1.099,"interpolated"],[2052,1.131,"interpolated"],[2053,1.163,"interpolated"],[2054,1.195,"interpolated"],[2055,1.228,"interpolated"],[2056,1.26,"interpolated"],[2057,1.292,"interpolated"],[2058,1.324,"interpolated"],[2059,1.357,"interpolated"],[2060,1.389,"projected"],[2061,1.429,"interpolated"],[2062,1.469,"interpolated"],[2063,1.509,"interpolated"],[2064,1.549,"interpolated"],[2065,1.588,"interpolated"],[2066,1.628,"interpolated"],[2067,1.668,"interpolated"],[2068,1.708,"interpolated"],[2069,1.748,"interpolated"],[2070,1.788,"projected"],[2071,1.838,"interpolated"],[2072,1.889,"interpolated"],[2073,1.939,"interpolated"],[2074,1.989,"interpolated"],[2075,2.04,"interpolated"],[2076,2.09,"interpolated"],[2077,2.14,"interpolated"],[2078,2.191,"interpolated"],[2079,2.241,"interpolated"],[2080,2.291,"projected"],[2081,2.351,"interpolated"],[2082,2.41,"interpolated"],[2083,2.47,"interpolated"],[2084,2.53,"interpolated"],[2085,2.589,"interpolated"],[2086,2.649,"interpolated"],[2087,2.708,"interpolated"],[2088,2.768,"interpolated"],[2089,2.828,"interpolated"],[2090,2.887,"projected"],[2091,2.959,"interpolated"],[2092,3.031,"interpolated"],[2093,3.104,"interpolated"],[2094,3.176,"interpolated"],[2095,3.248,"interpolated"],[2096,3.32,"interpolated"],[2097,3.392,"interpolated"],[2098,3.465,"interpolated"],[2099,3.537,"interpolated"],[2100,3.609,"projected"],[2101,3.681,"interpolated"],[2102,3.753,"interpolated"],[2103,3.825,"interpolated"],[2104,3.898,"interpolated"],[2105,3.97,"interpolated"],[2106,4.042,"interpolated"],[2107,4.114,"interpolated"],[2108,4.186,"interpolated"],[2109,4.259,"interpolated"],[2110,4.331,"projected"],[2111,4.398,"interpolated"],[2112,4.465,"interpolated"],[2113,4.532,"interpolated"],[2114,4.6,"interpolated"],[2115,4.667,"interpolated"],[2116,4.734,"interpolated"],[2117,4.802,"interpolated"],[2118,4.869,"interpolated"],[2119,4.936,"interpolated"],[2120,5.003,"projected"],[2121,5.062,"interpolated"],[2122,5.12,"interpolated"],[2123,5.179,"interpolated"],[2124,5.237,"interpolated"],[2125,5.296,"interpolated"],[2126,5.354,"interpolated"],[2127,5.413,"interpolated"],[2128,5.471,"interpolated"],[2129,5.53,"interpolated"],[2130,5.588,"projected"],[2131,5.647,"interpolated"],[2132,5.705,"interpolated"],[2133,5.764,"interpolated"],[2134,5.822,"interpolated"],[2135,5.881,"interpolated"],[2136,5.939,"interpolated"],[2137,5.998,"interpolated"],[2138,6.056,"interpolated"],[2139,6.115,"interpolated"],[2140,6.173,"projected"],[2141,6.231,"interpolated"],[2142,6.288,"interpolated"],[2143,6.346,"interpolated"],[2144,6.403,"interpolated"],[2145,6.461,"interpolated"],[2146,6.518,"interpolated"],[2147,6.575,"interpolated"],[2148,6.633,"interpolated"],[2149,6.69,"interpolated"],[2150,6.748,"projected"],[2151,6.805,"illustrative"],[2152,6.862,"illustrative"],[2153,6.92,"illustrative"],[2154,6.977,"illustrative"],[2155,7.035,"illustrative"],[2156,7.092,"illustrative"],[2157,7.149,"illustrative"],[2158,7.207,"illustrative"],[2159,7.264,"illustrative"],[2160,7.322,"illustrative"],[2161,7.379,"illustrative"],[2162,7.437,"illustrative"],[2163,7.494,"illustrative"],[2164,7.551,"illustrative"],[2165,7.609,"illustrative"],[2166,7.666,"illustrative"],[2167,7.724,"illustrative"],[2168,7.781,"illustrative"],[2169,7.838,"illustrative"],[2170,7.896,"illustrative"],[2171,7.953,"illustrative"],[2172,8.011,"illustrative"],[2173,8.068,"illustrative"],[2174,8.126,"illustrative"],[2175,8.183,"illustrative"],[2176,8.24,"illustrative"],[2177,8.298,"illustrative"],[2178,8.355,"illustrative"],[2179,8.413,"illustrative"],[2180,8.47,"illustrative"],[2181,8.527,"illustrative"],[2182,8.585,"illustrative"],[2183,8.642,"illustrative"],[2184,8.7,"illustrative"],[2185,8.757,"illustrative"],[2186,8.815,"illustrative"],[2187,8.872,"illustrative"],[2188,8.929,"illustrative"],[2189,8.987,"illustrative"],[2190,9.044,"illustrative"],[2191,9.102,"illustrative"],[2192,9.159,"illustrative"],[2193,9.216,"illustrative"],[2194,9.274,"illustrative"],[2195,9.331,"illustrative"],[2196,9.389,"illustrative"],[2197,9.446,"illustrative"],[2198,9.503,"illustrative"],[2199,9.561,"illustrative"],[2200,9.618,"illustrative"],[2201,9.676,"illustrative"],[2202,9.733,"illustrative"],[2203,9.791,"illustrative"],[2204,9.848,"illustrative"],[2205,9.905,"illustrative"],[2206,9.963,"illustrative"],[2207,10.02,"illustrative"],[2208,10.078,"illustrative"],[2209,10.135,"illustrative"],[2210,10.192,"illustrative"],[2211,10.25,"illustrative"],[2212,10.307,"illustrative"],[2213,10.365,"illustrative"],[2214,10.422,"illustrative"],[2215,10.48,"illustrative"],[2216,10.537,"illustrative"],[2217,10.594,"illustrative"],[2218,10.652,"illustrative"],[2219,10.709,"illustrative"],[2220,10.767,"illustrative"],[2221,10.824,"illustrative"],[2222,10.881,"illustrative"]],"high":[[2005,0.0,"projected"],[2006,0.02,"interpolated"],[2007,0.039,"interpolated"],[2008,0.059,"interpolated"],[2009,0.079,"interpolated"],[2010,0.098,"interpolated"],[2011,0.118,"interpolated"],[2012,0.138,"interpolated"],[2013,0.157,"interpolated"],[2014,0.177,"interpolated"],[2015,0.197,"interpolated"],[2016,0.217,"interpolated"],[2017,0.236,"interpolated"],[2018,0.256,"interpolated"],[2019,0.276,"interpolated"],[2020,0.295,"projected"],[2021,0.323,"interpolated"],[2022,0.35,"interpolated"],[2023,0.377,"interpolated"],[2024,0.405,"interpolated"],[2025,0.432,"interpolated"],[2026,0.459,"interpolated"],[2027,0.487,"interpolated"],[2028,0.514,"interpolated"],[2029,0.541,"interpolated"],[2030,0.569,"projected"],[2031,0.607,"interpolated"],[2032,0.645,"interpolated"],[2033,0.684,"interpolated"],[2034,0.722,"interpolated"],[2035,0.76,"interpolated"],[2036,0.798,"interpolated"],[2037,0.837,"interpolated"],[2038,0.875,"interpolated"],[2039,0.913,"interpolated"],[2040,0.951,"projected"],[2041,1.004,"interpolated"],[2042,1.058,"interpolated"],[2043,1.111,"interpolated"],[2044,1.164,"interpolated"],[2045,1.217,"interpolated"],[2046,1.27,"interpolated"],[2047,1.323,"interpolated"],[2048,1.376,"interpolated"],[2049,1.429,"interpolated"],[2050,1.482,"projected"],[2051,1.556,"interpolated"],[2052,1.631,"interpolated"],[2053,1.705,"interpolated"],[2054,1.779,"interpolated"],[2055,1.854,"interpolated"],[2056,1.928,"interpolated"],[2057,2.002,"interpolated"],[2058,2.077,"interpolated"],[2059,2.151,"interpolated"],[2060,2.226,"projected"],[2061,2.322,"interpolated"],[2062,2.419,"interpolated"],[2063,2.516,"interpolated"],[2064,2.613,"interpolated"],[2065,2.709,"interpolated"],[2066,2.806,"interpolated"],[2067,2.903,"interpolated"],[2068,3.0,"interpolated"],[2069,3.097,"interpolated"],[2070,3.193,"projected"],[2071,3.309,"interpolated"],[2072,3.424,"interpolated"],[2073,3.539,"interpolated"],[2074,3.655,"interpolated"],[2075,3.77,"interpolated"],[2076,3.886,"interpolated"],[2077,4.001,"interpolated"],[2078,4.116,"interpolated"],[2079,4.232,"interpolated"],[2080,4.347,"projected"],[2081,4.471,"interpolated"],[2082,4.595,"interpolated"],[2083,4.719,"interpolated"],[2084,4.844,"interpolated"],[2085,4.968,"interpolated"],[2086,5.092,"interpolated"],[2087,5.216,"interpolated"],[2088,5.34,"interpolated"],[2089,5.464,"interpolated"],[2090,5.588,"projected"],[2091,5.716,"interpolated"],[2092,5.843,"interpolated"],[2093,5.971,"interpolated"],[2094,6.098,"interpolated"],[2095,6.225,"interpolated"],[2096,6.353,"interpolated"],[2097,6.48,"interpolated"],[2098,6.608,"interpolated"],[2099,6.735,"interpolated"],[2100,6.862,"projected"],[2101,6.999,"interpolated"],[2102,7.136,"interpolated"],[2103,7.273,"interpolated"],[2104,7.409,"interpolated"],[2105,7.546,"interpolated"],[2106,7.683,"interpolated"],[2107,7.819,"interpolated"],[2108,7.956,"interpolated"],[2109,8.093,"interpolated"],[2110,8.229,"projected"],[2111,8.347,"interpolated"],[2112,8.465,"interpolated"],[2113,8.582,"interpolated"],[2114,8.7,"interpolated"],[2115,8.817,"interpolated"],[2116,8.935,"interpolated"],[2117,9.052,"interpolated"],[2118,9.17,"interpolated"],[2119,9.288,"interpolated"],[2120,9.405,"projected"],[2121,9.505,"interpolated"],[2122,9.605,"interpolated"],[2123,9.705,"interpolated"],[2124,9.805,"interpolated"],[2125,9.905,"interpolated"],[2126,10.005,"interpolated"],[2127,10.106,"interpolated"],[2128,10.206,"interpolated"],[2129,10.306,"interpolated"],[2130,10.406,"projected"],[2131,10.499,"interpolated"],[2132,10.593,"interpolated"],[2133,10.686,"interpolated"],[2134,10.78,"interpolated"],[2135,10.873,"interpolated"],[2136,10.967,"interpolated"],[2137,11.06,"interpolated"],[2138,11.154,"interpolated"],[2139,11.247,"interpolated"],[2140,11.341,"projected"],[2141,11.427,"interpolated"],[2142,11.512,"interpolated"],[2143,11.598,"interpolated"],[2144,11.684,"interpolated"],[2145,11.77,"interpolated"],[2146,11.856,"interpolated"],[2147,11.942,"interpolated"],[2148,12.028,"interpolated"],[2149,12.113,"interpolated"],[2150,12.199,"projected"],[2151,12.285,"illustrative"],[2152,12.371,"illustrative"],[2153,12.457,"illustrative"],[2154,12.543,"illustrative"],[2155,12.628,"illustrative"],[2156,12.714,"illustrative"],[2157,12.8,"illustrative"],[2158,12.886,"illustrative"],[2159,12.972,"illustrative"],[2160,13.058,"illustrative"],[2161,13.144,"illustrative"],[2162,13.229,"illustrative"],[2163,13.315,"illustrative"],[2164,13.401,"illustrative"],[2165,13.487,"illustrative"],[2166,13.573,"illustrative"],[2167,13.659,"illustrative"],[2168,13.745,"illustrative"],[2169,13.83,"illustrative"],[2170,13.916,"illustrative"],[2171,14.002,"illustrative"],[2172,14.088,"illustrative"],[2173,14.174,"illustrative"],[2174,14.26,"illustrative"],[2175,14.345,"illustrative"],[2176,14.431,"illustrative"],[2177,14.517,"illustrative"],[2178,14.603,"illustrative"],[2179,14.689,"illustrative"],[2180,14.775,"illustrative"],[2181,14.861,"illustrative"],[2182,14.946,"illustrative"],[2183,15.032,"illustrative"],[2184,15.118,"illustrative"],[2185,15.204,"illustrative"],[2186,15.29,"illustrative"],[2187,15.376,"illustrative"],[2188,15.462,"illustrative"],[2189,15.547,"illustrative"],[2190,15.633,"illustrative"],[2191,15.719,"illustrative"],[2192,15.805,"illustrative"],[2193,15.891,"illustrative"],[2194,15.977,"illustrative"],[2195,16.062,"illustrative"],[2196,16.148,"illustrative"],[2197,16.234,"illustrative"],[2198,16.32,"illustrative"],[2199,16.406,"illustrative"],[2200,16.492,"illustrative"],[2201,16.578,"illustrative"],[2202,16.663,"illustrative"],[2203,16.749,"illustrative"],[2204,16.835,"illustrative"],[2205,16.921,"illustrative"],[2206,17.007,"illustrative"],[2207,17.093,"illustrative"],[2208,17.178,"illustrative"],[2209,17.264,"illustrative"],[2210,17.35,"illustrative"],[2211,17.436,"illustrative"],[2212,17.522,"illustrative"],[2213,17.608,"illustrative"],[2214,17.694,"illustrative"],[2215,17.779,"illustrative"],[2216,17.865,"illustrative"],[2217,17.951,"illustrative"],[2218,18.037,"illustrative"],[2219,18.123,"illustrative"],[2220,18.209,"illustrative"],[2221,18.295,"illustrative"],[2222,18.38,"illustrative"]]},"tempBaseline":70.0,"floodUrl":"https://coast.noaa.gov/arcgis/rest/services/dc_slr/slr_{level}ft/MapServer/tile/{z}/{y}/{x}","floodMax":10.0,"cities":[["Jacksonville",30.332,-81.656],["Tampa",27.951,-82.457],["Orlando",28.538,-81.379],["Miami",25.762,-80.192],["Key West",24.555,-81.78]]};
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const END = D.endYear;
+const START = Math.min(...D.heat.observed.map(r => r[0]));
+const LABEL = {measured:"Measured", projected:"Projected", interpolated:"Projected", illustrative:"Illustrative"};
+
+const toMap = rows => new Map(rows.map(r => [r[0], {v:r[1], type:r[2]}]));
+const heat = {}, sea = {};
+for (const k in D.heat) heat[k] = toMap(D.heat[k]);
+for (const k in D.sea) sea[k] = toMap(D.sea[k]);
+
+let heatScen = "higher", seaScen = "intermediate";
+const HEAT_SCEN = [["lower","Lower emissions","--teal"],["higher","Higher emissions","--red"]];
+const SEA_SCEN = [["low","Low","--teal"],["intermediate","Intermediate","--yellow"],["high","High","--red"]];
+const lastObs = m => Math.max(...m.keys());
+
+function point(obs, proj, year){
+  if (obs.has(year)) return obs.get(year);
+  if (year <= lastObs(obs)) return null;          // gap in the measured record
+  return proj.get(year) || null;
+}
+
+function scenarioButtons(id, list, current, pick){
+  const box = $(id); box.innerHTML = "";
+  for (const [key, text, color] of list){
+    const b = document.createElement("button");
+    b.textContent = text; b.style.setProperty("--c", `var(${color})`);
+    b.setAttribute("aria-pressed", key === current);
+    b.onclick = () => pick(key);
+    box.appendChild(b);
+  }
+}
+
+function chart(svgId, obs, projections, list, active, year, unit){
+  const W=600,H=300,L=52,R=12,T=14,B=30;
+  const all = [obs, ...list.map(s => projections[s[0]])].flatMap(m => [...m.values()].map(p => p.v));
+  const x0 = START, lo = Math.floor(Math.min(...all)), hi = Math.ceil(Math.max(...all));
+  const x = y => L + (y-x0)/(END-x0)*(W-L-R);
+  const y = v => H-B - (v-lo)/(hi-lo)*(H-T-B);
+  const path = pts => pts.map((p,i) => `${i && p[0]-pts[i-1][0]===1 ? "L":"M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  let s = "";
+  for (let i=0;i<=4;i++){
+    const v = lo + (hi-lo)*i/4;
+    s += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#1d4a6b"/>
+          <text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v.toFixed(0)}${unit}</text>`;
+  }
+  for (const t of [1900,1950,2000,2050,2100,2150,2200])
+    if (t>=x0) s += `<text x="${x(t)}" y="${H-8}" text-anchor="middle">${t}</text>`;
+  for (const [key,,color] of list){
+    const entries = [...projections[key]];
+    for (const [types, dash] of [[["projected","interpolated"],""],[["illustrative"],"3 5"]]){
+      const pts = entries.filter(e => types.includes(e[1].type)).map(e => [e[0], e[1].v]);
+      s += `<path d="${path(pts)}" fill="none" stroke="${css(color)}" stroke-width="${key===active?3:1.4}"
+             opacity="${key===active?1:.45}" stroke-dasharray="${dash}"/>`;
+    }
+  }
+  s += `<path d="${path([...obs].map(e => [e[0], e[1].v]))}" fill="none" stroke="#fff" stroke-width="1.6"/>`;
+  s += `<line x1="${x(year)}" x2="${x(year)}" y1="${T}" y2="${H-B}" stroke="#fff" stroke-dasharray="4 4" opacity=".7"/>`;
+  const p = point(obs, projections[active], year);
+  if (p) s += `<circle cx="${x(year)}" cy="${y(p.v)}" r="6" fill="#fff" stroke="#04121f" stroke-width="2"/>`;
+  s += `<text x="${L}" y="${T-3}">white = measured · solid = projected · dotted = illustrative</text>`;
+  $(svgId).innerHTML = s;
+}
+
+function setBadge(id, type){
+  const el = $(id);
+  const cls = type === "interpolated" ? "projected" : type;
+  el.className = "badge " + (cls || "measured");
+  el.textContent = type ? LABEL[type] : "No record";
+}
+
+/* ---------- temperature ---------- */
+function stripeColor(v, lo, hi){
+  const stops = [[33,102,172],[103,169,207],[247,247,247],[239,138,98],[178,24,43]];
+  const t = Math.min(.999, Math.max(0,(v-lo)/(hi-lo)))*(stops.length-1), i = Math.floor(t), f = t-i;
+  return `rgb(${stops[i].map((c,k) => Math.round(c+(stops[i+1][k]-c)*f))})`;
+}
+function drawStripes(){
+  const box = $("stripes");
+  box.querySelectorAll("i").forEach(e => e.remove());
+  const all = [...heat.observed.values(), ...heat.lower.values(), ...heat.higher.values()].map(p => p.v);
+  const lo = Math.min(...all), hi = Math.max(...all);
+  for (let yr=1895; yr<=END; yr++){
+    const p = point(heat.observed, heat[heatScen], yr), i = document.createElement("i");
+    i.style.background = p ? stripeColor(p.v, lo, hi) : "#333";
+    box.appendChild(i);
+  }
+}
+function updateHeat(){
+  const year = +$("yearSlider").value, p = point(heat.observed, heat[heatScen], year);
+  $("heatYear").textContent = year;
+  setBadge("heatBadge", p && p.type);
+  $("heatValue").textContent = p ? `${p.v.toFixed(1)}°F` : "–";
+  if (p){
+    const d = p.v - D.tempBaseline;
+    $("heatChange").textContent = `${Math.abs(d).toFixed(1)}°F ${d>=0?"warmer":"cooler"} than the 1901–1960 average`;
+  } else $("heatChange").textContent = "";
+  $("heatNotice").classList.toggle("off", year < 2100);
+  $("stripeMark").style.left = `calc(${(year-1895)/(END-1895)*100}% - 1px)`;
+  chart("heatChart", heat.observed, heat, HEAT_SCEN, heatScen, year, "°");
+}
+function pickHeat(k){ heatScen = k; scenarioButtons("heatScen", HEAT_SCEN, k, pickHeat); drawStripes(); updateHeat(); }
+
+/* ---------- sea ---------- */
+let map = null, flood = null, floodLevel = null;
+const levelName = l => String(l).replace(".", "_");
+function showFlood(level){
+  if (!map || level === floodLevel) return;
+  floodLevel = level;
+  const next = L.tileLayer(D.floodUrl.replace("{level}", levelName(level)),
+    {opacity:.85, maxZoom:16, attribution:"Flooding: NOAA OCM"}).addTo(map);
+  const old = flood; flood = next;
+  if (old) setTimeout(() => map.removeLayer(old), 600);
+}
+function initMap(){
+  if (!window.L){ $("map").textContent = "The map could not load. Check your internet connection."; return; }
+  map = L.map("map", {scrollWheelZoom:false, zoomSnap:.25});
+  L.tileLayer(D.baseUrl,
+    {maxZoom:16, attribution:"Imagery: USGS The National Map"}).addTo(map);
+  for (const [name,lat,lon] of D.cities)
+    L.circleMarker([lat,lon], {radius:5, color:"#fff", weight:2, fillColor:"#04121f", fillOpacity:1, pane:"markerPane"})
+     .bindTooltip(name, {permanent:true, direction:"right", className:"city"}).addTo(map);
+  const places = D.places;
+  for (const [name,center,zoom] of places){
+    const b = document.createElement("button"); b.textContent = name;
+    b.onclick = () => map.setView(center, zoom);
+    $("places").appendChild(b);
+  }
+  map.setView(places[0][1], places[0][2]);
+}
+function updateSea(){
+  const year = +$("yearSlider").value, p = point(sea.observed, sea[seaScen], year);
+  $("seaYear").textContent = year;
+  setBadge("seaBadge", p && p.type);
+  $("seaValue").textContent = p ? `${p.v>=0?"+":"−"}${Math.abs(p.v).toFixed(1)} ft` : "–";
+  $("seaMetric").textContent = p ? `${p.v>=0?"+":"−"}${Math.abs(p.v*0.3048).toFixed(2)} m compared with about 2005` : "";
+  const notes = [];
+  if (year > 2150) notes.push("Past 2150 NOAA publishes no projection. This line continues the 2140–2150 rate. It is not a forecast.");
+  if (p && p.v > D.floodMax) notes.push(`NOAA's map stops at ${D.floodMax} ft. The map shows ${D.floodMax} ft, so it shows less water than this number.`);
+  $("seaNotice").classList.toggle("off", !notes.length);
+  $("seaNotice").textContent = notes.join(" ");
+  if (p){
+    const level = Math.min(D.floodMax, Math.max(0, Math.round(p.v*2)/2));
+    showFlood(level);
+    $("mapLevel").textContent = `Map layer shown: ${level} ft (NOAA maps in half-foot steps)` +
+      (p.v < 0 ? ". Seas below the 2005 level show as 0 ft." : ".");
+  } else $("mapLevel").textContent = "No measured value this year. The map keeps the last layer.";
+  chart("seaChart", sea.observed, sea, SEA_SCEN, seaScen, year, " ft");
+}
+function pickSea(k){ seaScen = k; scenarioButtons("seaScen", SEA_SCEN, k, pickSea); updateSea(); }
+
+/* ---------- start ---------- */
+const slider = $("yearSlider");
+slider.min = START; slider.max = END; slider.step = 1; slider.value = 2050;
+$("barStart").textContent = START; $("barEnd").textContent = END;
+$("barYear").textContent = slider.value;
+slider.addEventListener("input", () => { $("barYear").textContent = slider.value; updateHeat(); updateSea(); });
+initMap();
+pickHeat(heatScen);
+pickSea(seaScen);
+</script>
+</body>
+</html>

@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Florida: Heating and Rising Seas</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+  :root{--bg:#04121f;--panel:#082238;--line:#1d4a6b;--text:#eef7fb;--muted:#a8c4d6;
+        --teal:#27c9c4;--yellow:#f4c430;--red:#f0603a;}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at 20% 0,#0b2c48,var(--bg) 60%);color:var(--text);
+       font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+  header,main,footer{max-width:1320px;margin:0 auto;padding:16px}
+  h1{font-size:clamp(1.8rem,4vw,2.8rem);margin:.2em 0}
+  h2{margin:0 0 4px;font-size:1.4rem}
+  h3{margin:20px 0 6px;font-size:1rem}
+  p{margin:6px 0;max-width:70ch}
+  .muted{color:var(--muted);font-size:.9rem}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;display:flex;flex-direction:column}
+  .readout{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;margin:12px 0;min-height:96px}
+  .year{font-size:2.6rem;font-weight:700;line-height:1}
+  .big{font-size:2.6rem;font-weight:700;line-height:1}
+  .badge{display:inline-block;border-radius:99px;padding:2px 12px;font-size:.8rem;font-weight:700;border:2px solid}
+  .measured{border-color:var(--text);color:var(--text)}
+  .projected{border-color:var(--teal);color:var(--teal)}
+  .illustrative{border-color:var(--yellow);color:var(--yellow);border-style:dashed}
+  input[type=range]{width:100%;height:32px;accent-color:var(--teal)}
+  .ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem}
+  .buttons{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  button{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:8px;
+         padding:7px 12px;cursor:pointer;font:inherit;font-size:.9rem}
+  button[aria-pressed=true]{background:var(--c,var(--teal));border-color:var(--c,var(--teal));color:#04121f;font-weight:700}
+  button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+  svg{flex:none;width:100%;height:auto;display:block;margin-top:8px}
+  svg text{fill:var(--muted);font-size:12px}
+  #map{flex:none;height:320px;border-radius:10px;border:1px solid var(--line);background:#04121f;margin-top:8px}
+  #stripes{display:flex;flex:1 0 70px;border-radius:8px;overflow:hidden;position:relative}
+  #stripes i{flex:1}
+  #stripeMark{position:absolute;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 0 1px #000}
+  .notice{border-left:4px solid var(--yellow);padding:6px 12px;margin:10px 0;background:#00000033;min-height:4.4em;font-size:.9rem;max-width:none}
+  .notice.off{visibility:hidden}
+  .oneline{max-width:none}
+  @media(min-width:960px){.oneline{white-space:nowrap}}
+  .timebar{position:sticky;top:0;z-index:1100;max-width:1320px;margin:0 auto;padding:10px 16px;
+           background:#04121ff2;border-bottom:1px solid var(--line)}
+  .timebar label{font-weight:700}
+  #mapLevel{min-height:3.1em}
+  [hidden]{display:none}
+  .leaflet-tooltip.city{background:#04121fd0;color:#fff;border:0;box-shadow:none;font-weight:600}
+  .leaflet-tooltip.city:before{display:none}
+  a{color:var(--teal)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Florida: Heating and Rising Seas</h1>
+  <p class="oneline">Move the slider to travel from the past to the future. One side shows how hot Florida gets. The other shows how high the water rises.</p>
+  <p class="oneline">
+    <span class="badge measured">Measured</span> recorded by instruments &nbsp;
+    <span class="badge projected">Projected</span> published science scenarios &nbsp;
+    <span class="badge illustrative">Illustrative</span> our extension, not a forecast
+  </p>
+</header>
+
+<div class="timebar">
+  <label for="yearSlider">Year: <span id="barYear"></span></label>
+  <input type="range" id="yearSlider">
+  <div class="ends"><span id="barStart"></span><span id="barEnd"></span></div>
+</div>
+
+<main class="grid">
+  <section aria-labelledby="heatTitle">
+    <h2 id="heatTitle">Heating: how warm?</h2>
+    <p class="muted">Florida statewide average temperature for a whole year.</p>
+    <div class="buttons" id="heatScen" role="group" aria-label="Emissions scenario"></div>
+    <div class="readout" aria-live="polite">
+      <div><div class="year" id="heatYear"></div><span class="badge" id="heatBadge"></span></div>
+      <div><div class="big" id="heatValue"></div><div class="muted" id="heatChange"></div></div>
+    </div>
+    <div class="notice off" id="heatNotice">Past 2099 there is no published projection here. This line continues the 2070–2099 rate so you can picture it. It is not a forecast.</div>
+    <svg id="heatChart" viewBox="0 0 600 300" role="img" aria-label="Florida temperature from 1895 to 2222"></svg>
+    <h3>Every year as a color</h3>
+    <p class="muted">Blue is cooler and red is warmer. The white line is your year.</p>
+    <div id="stripes" aria-hidden="true"><span id="stripeMark"></span></div>
+  </section>
+
+  <section aria-labelledby="seaTitle">
+    <h2 id="seaTitle">Drowning: how high?</h2>
+    <p class="muted">Sea level compared with about the year 2005. Average of six Florida tide gauges.</p>
+    <div class="buttons" id="seaScen" role="group" aria-label="Sea level scenario"></div>
+    <div class="readout" aria-live="polite">
+      <div><div class="year" id="seaYear"></div><span class="badge" id="seaBadge"></span></div>
+      <div><div class="big" id="seaValue"></div><div class="muted" id="seaMetric"></div></div>
+    </div>
+    <div class="notice off" id="seaNotice"></div>
+    <p class="muted" id="mapLevel"></p>
+    <div class="buttons" id="places" role="group" aria-label="Zoom the map"></div>
+    <div id="map"></div>
+    <p class="muted">Blue areas are water in NOAA's map at that level. Green areas are low-lying land that could flood. The map shows ground height only. It does not include storm surge, erosion, or new sea walls.</p>
+    <svg id="seaChart" viewBox="0 0 600 300" role="img" aria-label="Florida sea level change over time"></svg>
+  </section>
+</main>
+
+<footer>
+  <h3>How to read this honestly</h3>
+  <ol>
+    <li>Measured values come from NOAA records.</li>
+    <li>Temperature projections run to 2099. They use the CMIP5 model generation (RCP4.5 and RCP8.5), not the newer IPCC AR6 set. We shifted them to match measured 1950–2005 temperatures.</li>
+    <li>Sea level projections run to 2150 and come from NOAA's 2022 report. NOAA publishes them every 10 to 15 years, and we drew a straight line between those years.</li>
+    <li>Everything after those years is illustrative.</li>
+    <li>The map layers are measured from NOAA's current high-tide line, while the numbers are compared with about 2005. Use the map as a picture, not a property-level answer.</li>
+  </ol>
+  <p><a href="florida_inputs.csv" download>Check every number: florida_inputs.csv</a></p>
+  <p class="muted">Sources: NOAA National Centers for Environmental Information; NOAA CO-OPS; Sweet et al. (2022), NOAA Technical Report NOS 01; LOCA downscaled projections via RCC-ACIS; NOAA Office for Coastal Management Sea Level Rise Viewer.</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const D = /*__DATA__*/null;
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const END = D.endYear;
+const START = Math.min(...D.heat.observed.map(r => r[0]));
+const LABEL = {measured:"Measured", projected:"Projected", interpolated:"Projected", illustrative:"Illustrative"};
+
+const toMap = rows => new Map(rows.map(r => [r[0], {v:r[1], type:r[2]}]));
+const heat = {}, sea = {};
+for (const k in D.heat) heat[k] = toMap(D.heat[k]);
+for (const k in D.sea) sea[k] = toMap(D.sea[k]);
+
+let heatScen = "higher", seaScen = "intermediate";
+const HEAT_SCEN = [["lower","Lower emissions","--teal"],["higher","Higher emissions","--red"]];
+const SEA_SCEN = [["low","Low","--teal"],["intermediate","Intermediate","--yellow"],["high","High","--red"]];
+const lastObs = m => Math.max(...m.keys());
+
+function point(obs, proj, year){
+  if (obs.has(year)) return obs.get(year);
+  if (year <= lastObs(obs)) return null;          // gap in the measured record
+  return proj.get(year) || null;
+}
+
+function scenarioButtons(id, list, current, pick){
+  const box = $(id); box.innerHTML = "";
+  for (const [key, text, color] of list){
+    const b = document.createElement("button");
+    b.textContent = text; b.style.setProperty("--c", `var(${color})`);
+    b.setAttribute("aria-pressed", key === current);
+    b.onclick = () => pick(key);
+    box.appendChild(b);
+  }
+}
+
+function chart(svgId, obs, projections, list, active, year, unit){
+  const W=600,H=300,L=52,R=12,T=14,B=30;
+  const all = [obs, ...list.map(s => projections[s[0]])].flatMap(m => [...m.values()].map(p => p.v));
+  const x0 = START, lo = Math.floor(Math.min(...all)), hi = Math.ceil(Math.max(...all));
+  const x = y => L + (y-x0)/(END-x0)*(W-L-R);
+  const y = v => H-B - (v-lo)/(hi-lo)*(H-T-B);
+  const path = pts => pts.map((p,i) => `${i && p[0]-pts[i-1][0]===1 ? "L":"M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  let s = "";
+  for (let i=0;i<=4;i++){
+    const v = lo + (hi-lo)*i/4;
+    s += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#1d4a6b"/>
+          <text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v.toFixed(0)}${unit}</text>`;
+  }
+  for (const t of [1900,1950,2000,2050,2100,2150,2200])
+    if (t>=x0) s += `<text x="${x(t)}" y="${H-8}" text-anchor="middle">${t}</text>`;
+  for (const [key,,color] of list){
+    const entries = [...projections[key]];
+    for (const [types, dash] of [[["projected","interpolated"],""],[["illustrative"],"3 5"]]){
+      const pts = entries.filter(e => types.includes(e[1].type)).map(e => [e[0], e[1].v]);
+      s += `<path d="${path(pts)}" fill="none" stroke="${css(color)}" stroke-width="${key===active?3:1.4}"
+             opacity="${key===active?1:.45}" stroke-dasharray="${dash}"/>`;
+    }
+  }
+  s += `<path d="${path([...obs].map(e => [e[0], e[1].v]))}" fill="none" stroke="#fff" stroke-width="1.6"/>`;
+  s += `<line x1="${x(year)}" x2="${x(year)}" y1="${T}" y2="${H-B}" stroke="#fff" stroke-dasharray="4 4" opacity=".7"/>`;
+  const p = point(obs, projections[active], year);
+  if (p) s += `<circle cx="${x(year)}" cy="${y(p.v)}" r="6" fill="#fff" stroke="#04121f" stroke-width="2"/>`;
+  s += `<text x="${L}" y="${T-3}">white = measured · solid = projected · dotted = illustrative</text>`;
+  $(svgId).innerHTML = s;
+}
+
+function setBadge(id, type){
+  const el = $(id);
+  const cls = type === "interpolated" ? "projected" : type;
+  el.className = "badge " + (cls || "measured");
+  el.textContent = type ? LABEL[type] : "No record";
+}
+
+/* ---------- temperature ---------- */
+function stripeColor(v, lo, hi){
+  const stops = [[33,102,172],[103,169,207],[247,247,247],[239,138,98],[178,24,43]];
+  const t = Math.min(.999, Math.max(0,(v-lo)/(hi-lo)))*(stops.length-1), i = Math.floor(t), f = t-i;
+  return `rgb(${stops[i].map((c,k) => Math.round(c+(stops[i+1][k]-c)*f))})`;
+}
+function drawStripes(){
+  const box = $("stripes");
+  box.querySelectorAll("i").forEach(e => e.remove());
+  const all = [...heat.observed.values(), ...heat.lower.values(), ...heat.higher.values()].map(p => p.v);
+  const lo = Math.min(...all), hi = Math.max(...all);
+  for (let yr=1895; yr<=END; yr++){
+    const p = point(heat.observed, heat[heatScen], yr), i = document.createElement("i");
+    i.style.background = p ? stripeColor(p.v, lo, hi) : "#333";
+    box.appendChild(i);
+  }
+}
+function updateHeat(){
+  const year = +$("yearSlider").value, p = point(heat.observed, heat[heatScen], year);
+  $("heatYear").textContent = year;
+  setBadge("heatBadge", p && p.type);
+  $("heatValue").textContent = p ? `${p.v.toFixed(1)}°F` : "–";
+  if (p){
+    const d = p.v - D.tempBaseline;
+    $("heatChange").textContent = `${Math.abs(d).toFixed(1)}°F ${d>=0?"warmer":"cooler"} than the 1901–1960 average`;
+  } else $("heatChange").textContent = "";
+  $("heatNotice").classList.toggle("off", year < 2100);
+  $("stripeMark").style.left = `calc(${(year-1895)/(END-1895)*100}% - 1px)`;
+  chart("heatChart", heat.observed, heat, HEAT_SCEN, heatScen, year, "°");
+}
+function pickHeat(k){ heatScen = k; scenarioButtons("heatScen", HEAT_SCEN, k, pickHeat); drawStripes(); updateHeat(); }
+
+/* ---------- sea ---------- */
+let map = null, flood = null, floodLevel = null;
+const levelName = l => String(l).replace(".", "_");
+function showFlood(level){
+  if (!map || level === floodLevel) return;
+  floodLevel = level;
+  const next = L.tileLayer(D.floodUrl.replace("{level}", levelName(level)),
+    {opacity:.85, maxZoom:16, attribution:"Flooding: NOAA OCM"}).addTo(map);
+  const old = flood; flood = next;
+  if (old) setTimeout(() => map.removeLayer(old), 600);
+}
+function initMap(){
+  if (!window.L){ $("map").textContent = "The map could not load. Check your internet connection."; return; }
+  map = L.map("map", {scrollWheelZoom:false, zoomSnap:.25});
+  L.tileLayer(D.baseUrl,
+    {maxZoom:16, attribution:"Imagery: USGS The National Map"}).addTo(map);
+  for (const [name,lat,lon] of D.cities)
+    L.circleMarker([lat,lon], {radius:5, color:"#fff", weight:2, fillColor:"#04121f", fillOpacity:1, pane:"markerPane"})
+     .bindTooltip(name, {permanent:true, direction:"right", className:"city"}).addTo(map);
+  const places = D.places;
+  for (const [name,center,zoom] of places){
+    const b = document.createElement("button"); b.textContent = name;
+    b.onclick = () => map.setView(center, zoom);
+    $("places").appendChild(b);
+  }
+  map.setView(places[0][1], places[0][2]);
+}
+function updateSea(){
+  const year = +$("yearSlider").value, p = point(sea.observed, sea[seaScen], year);
+  $("seaYear").textContent = year;
+  setBadge("seaBadge", p && p.type);
+  $("seaValue").textContent = p ? `${p.v>=0?"+":"−"}${Math.abs(p.v).toFixed(1)} ft` : "–";
+  $("seaMetric").textContent = p ? `${p.v>=0?"+":"−"}${Math.abs(p.v*0.3048).toFixed(2)} m compared with about 2005` : "";
+  const notes = [];
+  if (year > 2150) notes.push("Past 2150 NOAA publishes no projection. This line continues the 2140–2150 rate. It is not a forecast.");
+  if (p && p.v > D.floodMax) notes.push(`NOAA's map stops at ${D.floodMax} ft. The map shows ${D.floodMax} ft, so it shows less water than this number.`);
+  $("seaNotice").classList.toggle("off", !notes.length);
+  $("seaNotice").textContent = notes.join(" ");
+  if (p){
+    const level = Math.min(D.floodMax, Math.max(0, Math.round(p.v*2)/2));
+    showFlood(level);
+    $("mapLevel").textContent = `Map layer shown: ${level} ft (NOAA maps in half-foot steps)` +
+      (p.v < 0 ? ". Seas below the 2005 level show as 0 ft." : ".");
+  } else $("mapLevel").textContent = "No measured value this year. The map keeps the last layer.";
+  chart("seaChart", sea.observed, sea, SEA_SCEN, seaScen, year, " ft");
+}
+function pickSea(k){ seaScen = k; scenarioButtons("seaScen", SEA_SCEN, k, pickSea); updateSea(); }
+
+/* ---------- start ---------- */
+const slider = $("yearSlider");
+slider.min = START; slider.max = END; slider.step = 1; slider.value = 2050;
+$("barStart").textContent = START; $("barEnd").textContent = END;
+$("barYear").textContent = slider.value;
+slider.addEventListener("input", () => { $("barYear").textContent = slider.value; updateHeat(); updateSea(); });
+initMap();
+pickHeat(heatScen);
+pickSea(seaScen);
+</script>
+</body>
+</html>
